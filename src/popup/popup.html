@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1.0">
+	<title>Claude Counter Dashboard</title>
+	<link rel="stylesheet" href="popup.css">
+	<link rel="preconnect" href="https://fonts.googleapis.com">
+	<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+	<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+</head>
+<body>
+	<div class="popup-container">
+
+		<!-- Ambient background orbs -->
+		<div class="bg-orb bg-orb--1" aria-hidden="true"></div>
+		<div class="bg-orb bg-orb--2" aria-hidden="true"></div>
+
+		<!-- Header -->
+		<header class="header">
+			<div class="brand">
+				<div class="brand-icon">
+					<svg viewBox="0 0 20 20" width="14" height="14" fill="none">
+						<circle cx="10" cy="10" r="8" stroke="currentColor" stroke-width="1.5"/>
+						<path d="M10 6v4l2.5 2.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+					</svg>
+				</div>
+				<span class="brand-name">Claude Counter</span>
+			</div>
+			<button id="settings-toggle" class="icon-btn" title="Settings">
+				<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+					<circle cx="12" cy="12" r="3"></circle>
+					<path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+				</svg>
+			</button>
+		</header>
+
+		<!-- Main content -->
+		<main class="main-content">
+
+			<!-- ── DASHBOARD VIEW ─────────────────────────────── -->
+			<div id="dashboard-view" class="view">
+
+				<!-- Session Gauge Hero -->
+				<section class="gauge-hero">
+					<div class="gauge-ring-wrap">
+						<svg class="gauge-svg" viewBox="0 0 120 120" width="120" height="120">
+							<!-- Track -->
+							<circle class="gauge-track" cx="60" cy="60" r="50" fill="none" stroke-width="10" stroke-linecap="round"/>
+							<!-- Fill — controlled by JS via stroke-dashoffset -->
+							<circle class="gauge-fill" id="session-gauge-fill" cx="60" cy="60" r="50" fill="none" stroke-width="10" stroke-linecap="round"
+								stroke-dasharray="314" stroke-dashoffset="314" transform="rotate(-90 60 60)"/>
+						</svg>
+						<div class="gauge-center">
+							<span class="gauge-pct" id="session-pct">0%</span>
+							<span class="gauge-lbl">Rate Limit</span>
+						</div>
+					</div>
+
+					<div class="gauge-meta">
+						<div class="gauge-stat">
+							<span class="gauge-stat__val" id="session-remaining-msgs">--</span>
+							<span class="gauge-stat__lbl">msgs left</span>
+						</div>
+						<div class="gauge-divider"></div>
+						<div class="gauge-stat">
+							<span class="gauge-stat__val" id="session-reset-timer">--</span>
+							<span class="gauge-stat__lbl">resets in</span>
+						</div>
+						<div class="gauge-divider"></div>
+						<div class="gauge-stat">
+							<span class="gauge-stat__val" id="weekly-pct">--%</span>
+							<span class="gauge-stat__lbl">weekly</span>
+						</div>
+					</div>
+
+					<!-- Thin weekly bar -->
+					<div class="weekly-strip">
+						<div class="weekly-strip__track">
+							<div class="weekly-strip__fill" id="weekly-bar-fill"></div>
+						</div>
+						<span class="weekly-strip__label">7-day · resets <span id="weekly-reset-timer">--</span></span>
+					</div>
+
+					<!-- Hidden elements popup.js uses -->
+					<div class="hidden">
+						<div id="session-bar"><div id="session-bar-fill"></div></div>
+						<div id="weekly-bar"></div>
+					</div>
+				</section>
+
+				<!-- No-data placeholder (hidden when data arrives) -->
+				<div class="no-active-chat" id="no-data-message" style="display:none;">
+					<p>Waiting for usage data… Open a Claude chat tab.</p>
+				</div>
+
+				<!-- Active Conversation Card -->
+				<section class="card" id="active-chat-card">
+					<div class="card-header">
+						<div class="card-title-row">
+							<span class="card-icon">💬</span>
+							<h2>Active Chat</h2>
+						</div>
+						<div class="badge-group">
+							<span class="badge badge--warn cc-hidden" id="chat-compacted-badge">Compacted</span>
+							<span class="badge badge--success" id="chat-cached-badge">Cached</span>
+						</div>
+					</div>
+
+					<div class="card-body">
+						<!-- Context bar -->
+						<div class="ctx-bar-wrap">
+							<div class="ctx-bar-track">
+								<div class="ctx-bar-fill" id="chat-bar-fill"></div>
+							</div>
+							<div class="hidden"><div id="chat-bar"></div></div>
+						</div>
+
+						<!-- 2×2 stat grid -->
+						<div class="stat-grid">
+							<div class="stat-cell">
+								<span class="stat-val" id="chat-tokens">--</span>
+								<span class="stat-lbl">Tokens</span>
+							</div>
+							<div class="stat-cell">
+								<span class="stat-val" id="chat-model">--</span>
+								<span class="stat-lbl">Model</span>
+							</div>
+							<div class="stat-cell">
+								<span class="stat-val" id="chat-cost">--</span>
+								<span class="stat-lbl">Next Cost</span>
+							</div>
+							<div class="stat-cell stat-cell--savings">
+								<span class="stat-val" id="chat-savings">$0.00</span>
+								<span class="stat-lbl">Saved 🎉</span>
+							</div>
+						</div>
+
+						<!-- Cache timer row -->
+						<div class="cache-row" id="chat-cache-timer-row">
+							<div class="cache-dot" id="cache-dot"></div>
+							<span class="cache-label">Cached for:</span>
+							<span class="cache-value" id="chat-cache-time">--</span>
+						</div>
+					</div>
+				</section>
+
+				<!-- No-chat placeholder -->
+				<div class="no-active-chat" id="no-chat-message">
+					<div class="no-chat-icon">🤖</div>
+					<p>Open a conversation on <strong>claude.ai</strong> to see live token usage and cache countdowns.</p>
+				</div>
+
+			</div>
+
+			<!-- ── SETTINGS VIEW ──────────────────────────────── -->
+			<div id="settings-view" class="view hidden">
+				<section class="card">
+					<div class="card-header">
+						<div class="card-title-row">
+							<span class="card-icon">⚙️</span>
+							<h2>Configuration</h2>
+						</div>
+					</div>
+					<div class="card-body">
+
+						<!-- Warning Threshold -->
+						<div class="setting-item">
+							<div class="setting-text">
+								<label for="warning-threshold-range">Warning Threshold</label>
+								<p class="setting-desc">Progress bar turns red when usage exceeds this limit</p>
+							</div>
+							<div class="setting-control range-control">
+								<input type="range" id="warning-threshold-range" min="50" max="95" value="90">
+								<span class="range-val" id="warning-threshold-val">90%</span>
+							</div>
+						</div>
+
+						<!-- Custom Delta -->
+						<div class="setting-item">
+							<div class="setting-text">
+								<label for="custom-delta-select">Message Cost Estimator</label>
+								<p class="setting-desc">Estimated % per message for remaining-message count</p>
+							</div>
+							<div class="setting-control">
+								<select id="custom-delta-select">
+									<option value="auto">Auto-Learn (Standard)</option>
+									<option value="2.22">Claude Pro (~2.2% / msg)</option>
+									<option value="6.67">Claude Free (~6.7% / msg)</option>
+									<option value="1.0">Ultra light (1.0% / msg)</option>
+									<option value="5.0">Heavy context (5.0% / msg)</option>
+								</select>
+							</div>
+						</div>
+
+						<!-- Toggles -->
+						<div class="setting-item">
+							<div class="setting-text">
+								<label>Show Session Bar</label>
+								<p class="setting-desc">5-hour rolling limit bar on Claude tabs</p>
+							</div>
+							<div class="setting-control">
+								<label class="switch">
+									<input type="checkbox" id="toggle-session-bar" checked>
+									<span class="slider"></span>
+								</label>
+							</div>
+						</div>
+
+						<div class="setting-item">
+							<div class="setting-text">
+								<label>Show Weekly Bar</label>
+								<p class="setting-desc">7-day usage bar on Claude tabs</p>
+							</div>
+							<div class="setting-control">
+								<label class="switch">
+									<input type="checkbox" id="toggle-weekly-bar" checked>
+									<span class="slider"></span>
+								</label>
+							</div>
+						</div>
+
+						<div class="setting-item">
+							<div class="setting-text">
+								<label>Show Liquid Gauge Widget</label>
+								<p class="setting-desc">Floating animated gauge on Claude page</p>
+							</div>
+							<div class="setting-control">
+								<label class="switch">
+									<input type="checkbox" id="toggle-liquid-widget" checked>
+									<span class="slider"></span>
+								</label>
+							</div>
+						</div>
+
+						<!-- Actions -->
+						<div class="setting-actions">
+							<button id="reset-deltas-btn" class="btn btn-outline">Reset Auto-Learnt Deltas</button>
+							<button id="save-settings-btn" class="btn btn-primary">Save Settings</button>
+						</div>
+					</div>
+				</section>
+			</div>
+
+		</main>
+	</div>
+
+	<script src="popup.js"></script>
+</body>
+</html>
